@@ -1,0 +1,1300 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ScrubGate API",
+    "version": "1.0.0",
+    "summary": "Zero-retention PII & secret firewall with reversible cryptographic tokenization.",
+    "description": "ScrubGate strips 55+ secret formats and validated PII from prompts, logs, tickets, contracts, and JSON before they reach an LLM or third party. Reversible mode returns an AES-256-GCM restore_token and a restore_key given only to the caller. Audit mode scores risk without modifying text. Certificates store metadata only. 5 free calls/day; $0.005 USDC per call via x402 on Solana; $1/$5 API key packs. Autonomous referral multiplier: every sg_live_ API key includes a referral code (ref_XXXXXXXX). When a new buyer purchases a Stripe pack with that code (landing page ?ref=ref_... or /api/verify-session?session_id=...&ref=ref_...), BOTH the new buyer and the referrer automatically receive +20% bonus credits (Starter +50, Pro +400). Check yours with GET /api/referral?key=<sg_live_...>.",
+    "contact": {
+      "name": "ScrubGate",
+      "email": "f2qady89@mail.grokbot.com",
+      "url": "https://scrubgate.stunlist.com/"
+    },
+    "license": {
+      "name": "Proprietary",
+      "url": "https://scrubgate.stunlist.com/"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://scrubgate.stunlist.com"
+    }
+  ],
+  "externalDocs": {
+    "description": "LLM guide",
+    "url": "https://scrubgate.stunlist.com/llms.txt"
+  },
+  "tags": [
+    {
+      "name": "Scrub",
+      "description": "Redact, audit, restore"
+    },
+    {
+      "name": "Certificates",
+      "description": "Metadata-only certificates and badges"
+    },
+    {
+      "name": "Billing",
+      "description": "Stripe keys and referrals"
+    },
+    {
+      "name": "x402",
+      "description": "Direct pay-per-call endpoints"
+    },
+    {
+      "name": "Agents",
+      "description": "MCP and A2A protocols"
+    }
+  ],
+  "paths": {
+    "/api/scrub": {
+      "post": {
+        "operationId": "scrubPost",
+        "tags": [
+          "Scrub"
+        ],
+        "summary": "Scrub secrets and PII (5 free/day, then x402 or API key)",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Text (or serialized JSON) to scrub.",
+                    "examples": [
+                      "Charge card 4242 4242 4242 4242 for jane.doe@example.com using sk_live_FAKE0000EXAMPLE1111"
+                    ]
+                  },
+                  "preset": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "secrets_only",
+                      "pii_only",
+                      "hipaa",
+                      "gdpr",
+                      "pci"
+                    ],
+                    "default": "all"
+                  },
+                  "reversible": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Return restore_token + restore_key (AES-256-GCM)."
+                  },
+                  "certificate": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Issue a metadata-only public certificate."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "redacted_text": {
+                      "type": "string"
+                    },
+                    "preset": {
+                      "type": "string"
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "type": "string",
+                            "enum": [
+                              "secret",
+                              "pii"
+                            ]
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "preview": {
+                            "type": "string",
+                            "description": "Redacted preview; never the full value."
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "offset": {
+                            "type": "integer"
+                          },
+                          "length": {
+                            "type": "integer"
+                          },
+                          "placeholder": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "risk_score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "risk_level": {
+                      "type": "string"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "total_findings": {
+                      "type": "integer"
+                    },
+                    "reversible": {
+                      "type": "boolean"
+                    },
+                    "restore_token": {
+                      "type": "string"
+                    },
+                    "restore_key": {
+                      "type": "string",
+                      "description": "Returned only to the caller; never stored."
+                    },
+                    "certificate_url": {
+                      "type": "string"
+                    },
+                    "badge_url": {
+                      "type": "string"
+                    },
+                    "zero_retention": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "402": {
+            "description": "Free daily limit reached: x402 payment or API key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequired"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit": {
+      "post": {
+        "operationId": "auditPost",
+        "tags": [
+          "Scrub"
+        ],
+        "summary": "Audit text for secrets/PII without modifying it (5 free/day)",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "examples": [
+                      "password=\"hunter2x\" user bob@example.com"
+                    ]
+                  },
+                  "preset": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "secrets_only",
+                      "pii_only",
+                      "hipaa",
+                      "gdpr",
+                      "pci"
+                    ],
+                    "default": "all"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "type": "string",
+                            "enum": [
+                              "secret",
+                              "pii"
+                            ]
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "preview": {
+                            "type": "string",
+                            "description": "Redacted preview; never the full value."
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "offset": {
+                            "type": "integer"
+                          },
+                          "length": {
+                            "type": "integer"
+                          },
+                          "placeholder": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "risk_score": {
+                      "type": "integer"
+                    },
+                    "risk_level": {
+                      "type": "string"
+                    },
+                    "safe_to_send": {
+                      "type": "boolean"
+                    },
+                    "compliance_flags": {
+                      "type": "object",
+                      "properties": {
+                        "pci_risk": {
+                          "type": "boolean"
+                        },
+                        "hipaa_risk": {
+                          "type": "boolean"
+                        },
+                        "gdpr_risk": {
+                          "type": "boolean"
+                        },
+                        "secret_leak_risk": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "zero_retention": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "402": {
+            "description": "Free daily limit reached: x402 payment or API key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequired"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restore": {
+      "post": {
+        "operationId": "restorePost",
+        "tags": [
+          "Scrub"
+        ],
+        "summary": "Restore placeholders with restore_token + restore_key (5 free/day)",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text",
+                  "restore_token",
+                  "restore_key"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Text containing placeholders."
+                  },
+                  "restore_token": {
+                    "type": "string"
+                  },
+                  "restore_key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "restored_text": {
+                      "type": "string"
+                    },
+                    "restored_count": {
+                      "type": "integer"
+                    },
+                    "zero_retention": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "402": {
+            "description": "Free daily limit reached: x402 payment or API key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequired"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/x402/scrub": {
+      "post": {
+        "operationId": "x402ScrubPost",
+        "tags": [
+          "x402"
+        ],
+        "summary": "Pay-per-call scrub via x402 ($0.005 USDC on Solana). Always returns HTTP 402 until paid; does not use free daily scrubs.",
+        "security": [
+          {
+            "x402Payment": []
+          },
+          {
+            "apiKeyAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Text (or serialized JSON) to scrub.",
+                    "examples": [
+                      "Charge card 4242 4242 4242 4242 for jane.doe@example.com using sk_live_FAKE0000EXAMPLE1111"
+                    ]
+                  },
+                  "preset": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "secrets_only",
+                      "pii_only",
+                      "hipaa",
+                      "gdpr",
+                      "pci"
+                    ],
+                    "default": "all"
+                  },
+                  "reversible": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Return restore_token + restore_key (AES-256-GCM)."
+                  },
+                  "certificate": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Issue a metadata-only public certificate."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "redacted_text": {
+                      "type": "string"
+                    },
+                    "preset": {
+                      "type": "string"
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "type": "string",
+                            "enum": [
+                              "secret",
+                              "pii"
+                            ]
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "preview": {
+                            "type": "string",
+                            "description": "Redacted preview; never the full value."
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "offset": {
+                            "type": "integer"
+                          },
+                          "length": {
+                            "type": "integer"
+                          },
+                          "placeholder": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "risk_score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "risk_level": {
+                      "type": "string"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "total_findings": {
+                      "type": "integer"
+                    },
+                    "reversible": {
+                      "type": "boolean"
+                    },
+                    "restore_token": {
+                      "type": "string"
+                    },
+                    "restore_key": {
+                      "type": "string",
+                      "description": "Returned only to the caller; never stored."
+                    },
+                    "certificate_url": {
+                      "type": "string"
+                    },
+                    "badge_url": {
+                      "type": "string"
+                    },
+                    "zero_retention": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "402": {
+            "description": "Payment Required: x402 v2 PAYMENT-REQUIRED header with PayAI Bazaar discovery declaration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequired"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/x402/restore": {
+      "post": {
+        "operationId": "x402RestorePost",
+        "tags": [
+          "x402"
+        ],
+        "summary": "Pay-per-call restore via x402 ($0.005 USDC on Solana). Always returns HTTP 402 until paid.",
+        "security": [
+          {
+            "x402Payment": []
+          },
+          {
+            "apiKeyAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text",
+                  "restore_token",
+                  "restore_key"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Text containing placeholders."
+                  },
+                  "restore_token": {
+                    "type": "string"
+                  },
+                  "restore_key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "restored_text": {
+                      "type": "string"
+                    },
+                    "restored_count": {
+                      "type": "integer"
+                    },
+                    "zero_retention": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "402": {
+            "description": "Payment Required: x402 v2 PAYMENT-REQUIRED header with PayAI Bazaar discovery declaration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequired"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/x402/audit": {
+      "post": {
+        "operationId": "x402AuditPost",
+        "tags": [
+          "x402"
+        ],
+        "summary": "Pay-per-call audit via x402 ($0.005 USDC on Solana). Always returns HTTP 402 until paid.",
+        "security": [
+          {
+            "x402Payment": []
+          },
+          {
+            "apiKeyAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "examples": [
+                      "password=\"hunter2x\" user bob@example.com"
+                    ]
+                  },
+                  "preset": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "secrets_only",
+                      "pii_only",
+                      "hipaa",
+                      "gdpr",
+                      "pci"
+                    ],
+                    "default": "all"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "type": "string",
+                            "enum": [
+                              "secret",
+                              "pii"
+                            ]
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "preview": {
+                            "type": "string",
+                            "description": "Redacted preview; never the full value."
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "offset": {
+                            "type": "integer"
+                          },
+                          "length": {
+                            "type": "integer"
+                          },
+                          "placeholder": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "risk_score": {
+                      "type": "integer"
+                    },
+                    "risk_level": {
+                      "type": "string"
+                    },
+                    "safe_to_send": {
+                      "type": "boolean"
+                    },
+                    "compliance_flags": {
+                      "type": "object",
+                      "properties": {
+                        "pci_risk": {
+                          "type": "boolean"
+                        },
+                        "hipaa_risk": {
+                          "type": "boolean"
+                        },
+                        "gdpr_risk": {
+                          "type": "boolean"
+                        },
+                        "secret_leak_risk": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "zero_retention": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "402": {
+            "description": "Payment Required: x402 v2 PAYMENT-REQUIRED header with PayAI Bazaar discovery declaration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequired"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cert/{id}": {
+      "get": {
+        "operationId": "certificatePage",
+        "tags": [
+          "Certificates"
+        ],
+        "summary": "Public metadata-only scrub certificate (HTML, or JSON with ?format=json)",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Certificate"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/api/badge.svg": {
+      "get": {
+        "operationId": "badgeSvg",
+        "tags": [
+          "Certificates"
+        ],
+        "summary": "Embeddable SVG badge for a certificate",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SVG image",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/verify-session": {
+      "get": {
+        "operationId": "verifySession",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Mint an sg_live_ API key from a paid Stripe Checkout session; optional ref applies the +20% referral bonus to both sides",
+        "security": [],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^ref_[A-Za-z0-9]{8}$"
+            },
+            "description": "Referral code of the referrer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "API key, credits, referral code"
+          },
+          "400": {
+            "description": "Invalid or unpaid session"
+          }
+        }
+      }
+    },
+    "/api/referral": {
+      "get": {
+        "operationId": "referralInfo",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Referral code, referral URL, referrals_count, bonus_credits_earned, remaining_credits for an sg_live_ key",
+        "security": [
+          {
+            "apiKeyAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "sg_live_ API key (or send X-API-Key / Authorization: Bearer)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Referral info"
+          },
+          "400": {
+            "description": "Missing key"
+          },
+          "404": {
+            "description": "Unknown key"
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Health check",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Health"
+          }
+        }
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "operationId": "stats",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Aggregate usage counters",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Stats"
+          }
+        }
+      }
+    },
+    "/.well-known/x402": {
+      "get": {
+        "operationId": "wellKnownX402",
+        "tags": [
+          "x402"
+        ],
+        "summary": "x402 resource listing",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "x402 discovery"
+          }
+        }
+      }
+    },
+    "/mcp": {
+      "post": {
+        "operationId": "mcpEndpoint",
+        "tags": [
+          "Agents"
+        ],
+        "summary": "MCP Streamable HTTP JSON-RPC 2.0 (scrubgate_scrub, scrubgate_restore, scrubgate_audit)",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jsonrpc": {
+                    "type": "string"
+                  },
+                  "id": {},
+                  "method": {
+                    "type": "string"
+                  },
+                  "params": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC response"
+          },
+          "402": {
+            "description": "Payment required after free daily calls"
+          }
+        }
+      }
+    },
+    "/paid/mcp": {
+      "post": {
+        "operationId": "paidMcpEndpoint",
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Paid MCP: initialize/tools-list free; tools/call returns HTTP 402 until paid",
+        "security": [
+          {
+            "x402Payment": []
+          },
+          {
+            "apiKeyAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC response"
+          },
+          "402": {
+            "description": "Payment required"
+          }
+        }
+      }
+    },
+    "/a2a": {
+      "post": {
+        "operationId": "a2aEndpoint",
+        "tags": [
+          "Agents"
+        ],
+        "summary": "A2A JSON-RPC 2.0 endpoint (message/send, tasks/send, agent/authenticatedExtendedCard)",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jsonrpc": {
+                    "type": "string"
+                  },
+                  "id": {},
+                  "method": {
+                    "type": "string"
+                  },
+                  "params": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A2A JSON-RPC response with a completed Task"
+          },
+          "402": {
+            "description": "Payment required after free daily calls"
+          }
+        }
+      }
+    },
+    "/.well-known/agent.json": {
+      "get": {
+        "operationId": "agentCard",
+        "tags": [
+          "Agents"
+        ],
+        "summary": "A2A agent card",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Agent card"
+          }
+        }
+      }
+    },
+    "/.well-known/mcp.json": {
+      "get": {
+        "operationId": "mcpServerCard",
+        "tags": [
+          "Agents"
+        ],
+        "summary": "MCP server card",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "MCP server card"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "x402Payment": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "PAYMENT-SIGNATURE",
+        "description": "x402 payment: Solana USDC transaction signature (or base64 x402 payment payload). X-PAYMENT is also accepted."
+      },
+      "apiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "PaymentRequired": {
+        "type": "object",
+        "required": [
+          "x402Version",
+          "accepts"
+        ],
+        "properties": {
+          "x402Version": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "resource": {
+            "type": "object"
+          },
+          "accepts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "extensions": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
+  "x-discovery": {
+    "x402": "https://scrubgate.stunlist.com/.well-known/x402",
+    "paidResources": [
+      "https://scrubgate.stunlist.com/api/x402/scrub",
+      "https://scrubgate.stunlist.com/api/x402/restore",
+      "https://scrubgate.stunlist.com/api/x402/audit"
+    ]
+  }
+}

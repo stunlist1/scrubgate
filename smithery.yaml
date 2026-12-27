@@ -1,0 +1,10 @@
+name: scrubgate
+displayName: ScrubGate — Zero-Retention PII & Secret Firewall
+description: Strip 55+ secret formats and validated PII from prompts, logs, and documents before they reach an LLM, with reversible AES-256-GCM tokenization.
+runtime: remote
+url: https://scrubgate.stunlist.com/mcp
+homepage: https://scrubgate.stunlist.com
+categories:
+  - security
+  - privacy
+  - developer-tools

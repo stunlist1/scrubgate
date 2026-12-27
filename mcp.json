@@ -1,0 +1,13 @@
+{
+  "name": "scrubgate",
+  "version": "1.0.0",
+  "description": "Zero-retention PII & secret firewall with reversible tokenization for AI agents.",
+  "homepage": "https://scrubgate.stunlist.com",
+  "transport": "streamable-http",
+  "url": "https://scrubgate.stunlist.com/mcp",
+  "tools": [
+    "scrubgate_scrub",
+    "scrubgate_restore",
+    "scrubgate_audit"
+  ]
+}

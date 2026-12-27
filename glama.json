@@ -1,0 +1,10 @@
+{
+  "$schema": "https://glama.ai/mcp/schemas/server.json",
+  "name": "ScrubGate",
+  "description": "Zero-retention PII and secret firewall with reversible tokenization, via Streamable HTTP MCP and x402.",
+  "homepage": "https://scrubgate.stunlist.com",
+  "endpoint": "https://scrubgate.stunlist.com/mcp",
+  "maintainers": [
+    "stunlist1"
+  ]
+}

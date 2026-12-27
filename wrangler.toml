@@ -1,0 +1,24 @@
+name = "scrubgate"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+account_id = "b3be1d06a90c23797c46bf528c310f39"
+
+routes = [
+  { pattern = "scrubgate.stunlist.com", custom_domain = true }
+]
+
+[[kv_namespaces]]
+binding = "SCRUBGATE_KV"
+id = "306da5957da743bca28fa19920d09edd"
+
+[vars]
+SITE_URL = "https://scrubgate.stunlist.com"
+SOLANA_PAY_TO = "3B9w9iQrCn4LrmdmPqCttjms6DB1psZRPmA1aJre8SZS"
+SOLANA_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+X402_PRICE_MICRO_USDC = "5000"
+FREE_DAILY_LIMIT = "5"
+STRIPE_STARTER_URL = "https://buy.stripe.com/aFa7sKbhN7DDaD4cQM0Fi0c"
+STRIPE_STARTER_LINK_ID = "plink_1Ur78uAY0hYpsxtgwW1ODSqi"
+STRIPE_PRO_URL = "https://buy.stripe.com/4gM9ASadJ6zz4eGaIE0Fi0d"
+STRIPE_PRO_LINK_ID = "plink_1Ur78wAY0hYpsxtgSz1Bh40X"
