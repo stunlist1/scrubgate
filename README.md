@@ -1,4 +1,6 @@
 # ScrubGate — Zero-Retention PII & Secret Firewall with Reversible Tokenization
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-stunlist1-scrubgate-9f7a2b70/badge.svg)](https://www.tensorblock.co/mcp/servers/github-stunlist1-scrubgate-9f7a2b70)
+
 
 **Live App & API:** [https://scrubgate.stunlist.com](https://scrubgate.stunlist.com)  
 **MCP Endpoint (Streamable HTTP):** `https://scrubgate.stunlist.com/mcp`  
